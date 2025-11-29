@@ -241,6 +241,7 @@
   - [ ] 5.18 Add auto-refresh mechanism
     - Implement periodic data refresh using st.rerun() or time-based triggers
 
+
     - Allow users to manually refresh data
     - _Requirements: 1.2_
 
