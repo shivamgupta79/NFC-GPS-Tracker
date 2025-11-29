@@ -1,0 +1,21 @@
+{
+  "name": "esp32-nrf-gps-server",
+  "version": "1.0.0",
+  "description": "ESP32 RFID + GPS tracking server using Node.js, Express, Socket.io and SQLite",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["esp32", "rfid", "gps", "socket.io", "tracker"],
+  "author": "Gupta Family",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "body-parser": "^1.20.3",
+    "cors": "^2.8.5",
+    "exceljs": "^4.3.0",
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5",
+    "sqlite3": "^5.1.6"
+  }
+}

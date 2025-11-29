@@ -1,0 +1,1074 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>NRF / GPS Tracker — Dashboard</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    :root{ 
+      /* Vibrant Neon on Dark Theme 🌟 */
+      --primary: #00f5ff;        /* Bright Cyan */
+      --primary-dark: #00d4e6;   /* Deep Cyan */
+      --secondary: #ff2e97;      /* Hot Pink */
+      --secondary-dark: #e6007a; /* Deep Pink */
+      --accent: #9d4edd;         /* Vivid Purple */
+      --accent-light: #c77dff;   /* Light Purple */
+      --success: #00ff41;        /* Neon Green */
+      --warning: #ffd60a;        /* Bright Yellow */
+      --danger: #ff006e;         /* Neon Red */
+      --muted: #a0aec0;          /* Light Gray */
+      --glass: rgba(255,255,255,0.08);
+      --glass-border: rgba(0,245,255,0.3);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html,body{height:100%; margin:0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;}
+    body{
+      background: #0a0a0f;
+      background-image: 
+        radial-gradient(at 20% 30%, rgba(0, 245, 255, 0.15) 0px, transparent 50%),
+        radial-gradient(at 80% 70%, rgba(255, 46, 151, 0.15) 0px, transparent 50%),
+        radial-gradient(at 50% 50%, rgba(157, 78, 221, 0.1) 0px, transparent 50%);
+      background-attachment: fixed;
+      color:#ffffff; 
+      padding:20px; 
+      overflow-x:hidden;
+      position: relative;
+    }
+    
+    /* Animated Background Orbs - Bright Neon Glow */
+    body::before,
+    body::after {
+      content: '';
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.5;
+      animation: float 20s infinite ease-in-out;
+      z-index: 0;
+      pointer-events: none;
+    }
+    
+    body::before {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, #00f5ff, #9d4edd);
+      top: -200px;
+      left: -200px;
+      box-shadow: 0 0 150px #00f5ff, 0 0 300px rgba(0, 245, 255, 0.3);
+    }
+    
+    body::after {
+      width: 550px;
+      height: 550px;
+      background: radial-gradient(circle, #ff2e97, #00f5ff);
+      bottom: -200px;
+      right: -200px;
+      animation-delay: 10s;
+      box-shadow: 0 0 150px #ff2e97, 0 0 300px rgba(255, 46, 151, 0.3);
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      33% { transform: translate(30px, -30px) scale(1.1); }
+      66% { transform: translate(-20px, 20px) scale(0.9); }
+    }
+    
+    /* Header */
+    .header{ 
+      max-width:1400px; 
+      margin:0 auto 20px; 
+      display:flex; 
+      justify-content:space-between; 
+      align-items:center; 
+      flex-wrap:wrap; 
+      gap:12px;
+      position: relative;
+      z-index: 10;
+      animation: slideDown 0.6s ease-out;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .brand{ 
+      font-weight:700; 
+      font-size:26px; 
+      color:#fff; 
+      display:flex; 
+      gap:12px; 
+      align-items:center;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+    .brand-icon{ 
+      width:16px; 
+      height:16px; 
+      border-radius:50%; 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      display:inline-block; 
+      animation: iconPulse 3s infinite;
+      box-shadow: 0 0 20px rgba(99, 102, 241, 0.6);
+    }
+    @keyframes iconPulse { 
+      0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(99, 102, 241, 0.6); } 
+      50% { transform: scale(1.2); box-shadow: 0 0 30px rgba(236, 72, 153, 0.8); } 
+    }
+    .nav-tabs{ display:flex; gap:8px; }
+    .nav-tab{ 
+      padding:10px 20px; 
+      border-radius:12px; 
+      background:rgba(255,255,255,0.08); 
+      color:var(--muted); 
+      cursor:pointer; 
+      transition:all 0.3s; 
+      border:2px solid transparent;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+    }
+    .nav-tab:hover{ 
+      background:rgba(255,255,255,0.12); 
+      color:#fff;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .nav-tab.active{ 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      color:#fff; 
+      font-weight:700;
+      border-color: rgba(255,255,255,0.2);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+    }
+    
+    /* Layout */
+    .wrap{
+      max-width:1400px; 
+      margin:0 auto; 
+      display:grid; 
+      grid-template-columns: 400px 1fr; 
+      gap:24px; 
+      align-items:start;
+      position: relative;
+      z-index: 10;
+      animation: fadeIn 0.8s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .panel{ 
+      background: rgba(15, 15, 25, 0.85);
+      border-radius:20px; 
+      padding:24px; 
+      box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.6),
+        0 0 0 1px var(--glass-border),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      backdrop-filter:blur(20px);
+      border:2px solid var(--glass-border);
+      transition: all 0.3s;
+    }
+    .panel:hover {
+      transform: translateY(-4px);
+      box-shadow: 
+        0 25px 70px rgba(0, 0, 0, 0.7),
+        0 0 30px rgba(0, 245, 255, 0.3),
+        0 0 0 2px var(--primary),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .small{ color:var(--muted); font-size:14px; margin-top:8px; line-height: 1.6; }
+    
+    /* Stats */
+    .stats{ margin-top:20px; display:grid; grid-template-columns: 1fr 1fr; gap:12px; }
+    .stat{ 
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(236, 72, 153, 0.1));
+      padding:18px; 
+      border-radius:16px; 
+      display:flex; 
+      flex-direction:column; 
+      gap:8px; 
+      transition:all 0.3s; 
+      border:2px solid var(--glass-border);
+      position: relative;
+      overflow: hidden;
+    }
+    .stat::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    .stat:hover{ 
+      transform:translateY(-4px) scale(1.02); 
+      border-color:var(--primary);
+      box-shadow: 0 12px 32px rgba(99, 102, 241, 0.3);
+    }
+    .stat:hover::before {
+      opacity: 1;
+    }
+    .stat-value{ 
+      font-size:32px; 
+      font-weight:800; 
+      background:linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip:text;
+      background-clip:text;
+      -webkit-text-fill-color:transparent;
+      letter-spacing: -1px;
+    }
+    .stat-label{ 
+      color:var(--muted); 
+      font-size:11px; 
+      text-transform:uppercase; 
+      letter-spacing:1px;
+      font-weight: 700;
+    }
+    .stat-badge{ 
+      display:inline-block; 
+      padding:4px 10px; 
+      border-radius:16px; 
+      font-size:10px; 
+      font-weight:700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .badge-success{ background:linear-gradient(135deg, rgba(16,185,129,0.3), rgba(16,185,129,0.2)); color:var(--success); border: 1px solid rgba(16,185,129,0.3); }
+    .badge-warning{ background:linear-gradient(135deg, rgba(245,158,11,0.3), rgba(245,158,11,0.2)); color:var(--warning); border: 1px solid rgba(245,158,11,0.3); }
+    .badge-danger{ background:linear-gradient(135deg, rgba(239,68,68,0.3), rgba(239,68,68,0.2)); color:var(--danger); border: 1px solid rgba(239,68,68,0.3); }
+    
+    /* Actions */
+    .actions{ display:flex; gap:10px; margin-top:20px; flex-wrap:wrap; }
+    .btn{ 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      color:#fff; 
+      border:none; 
+      padding:12px 20px; 
+      border-radius:12px; 
+      cursor:pointer; 
+      font-weight:700; 
+      transition:all 0.3s; 
+      font-size:14px;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+    .btn:active::before {
+      width: 300px;
+      height: 300px;
+    }
+    .btn:hover{ 
+      transform:translateY(-2px); 
+      box-shadow:0 8px 24px rgba(99, 102, 241, 0.5);
+    }
+    .btn.ghost{ 
+      background:rgba(255,255,255,0.08); 
+      color:#fff; 
+      border:2px solid var(--glass-border);
+      box-shadow: none;
+    }
+    .btn.ghost:hover{ 
+      background:rgba(255,255,255,0.15); 
+      border-color:var(--primary);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.2);
+    }
+    .btn.danger{ 
+      background:linear-gradient(135deg, var(--danger), #dc2626); 
+      color:#fff;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+    }
+    .btn.danger:hover {
+      box-shadow: 0 8px 24px rgba(239, 68, 68, 0.5);
+    }
+    
+    /* Map */
+    #map{ 
+      height:300px; 
+      border-radius:16px; 
+      margin-top:20px; 
+      box-shadow:0 8px 32px rgba(0,0,0,0.4); 
+      z-index:1;
+      border: 2px solid var(--glass-border);
+      overflow: hidden;
+    }
+    .map-toggle{ margin-top:16px; display:flex; gap:10px; }
+    
+    /* Table */
+    .topbar{ display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; }
+    .search{ 
+      display:flex; 
+      gap:12px; 
+      align-items:center; 
+      background:rgba(15, 23, 42, 0.5); 
+      padding:12px 18px; 
+      border-radius:12px; 
+      border:2px solid var(--glass-border); 
+      flex:1; 
+      max-width:450px;
+      transition: all 0.3s;
+    }
+    .search:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .search input{ 
+      background:transparent; 
+      border:none; 
+      outline:none; 
+      color:#fff; 
+      width:100%; 
+      font-size:15px;
+      font-weight: 500;
+    }
+    .search input::placeholder {
+      color: var(--muted);
+    }
+    .search svg{ flex-shrink:0; }
+    .filter-group{ display:flex; gap:8px; align-items:center; }
+    .filter-select{ 
+      background:rgba(15, 23, 42, 0.5); 
+      color:#fff; 
+      border:2px solid var(--glass-border); 
+      padding:10px 16px; 
+      border-radius:12px; 
+      cursor:pointer; 
+      font-size:14px;
+      font-weight: 600;
+      transition: all 0.3s;
+    }
+    .filter-select:hover {
+      border-color: var(--primary);
+      background: rgba(15, 23, 42, 0.7);
+    }
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+    }
+    
+    .table-wrap{ 
+      background:rgba(15, 15, 25, 0.85); 
+      padding:20px; 
+      border-radius:20px; 
+      box-shadow: 
+        0 20px 60px rgba(0, 0, 0, 0.6),
+        0 0 0 1px var(--glass-border),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      backdrop-filter:blur(20px);
+      border:2px solid var(--glass-border);
+    }
+    .table-container{ overflow-x:auto; }
+    table{ width:100%; border-collapse:collapse; color:#dbeafe; font-size:13px; }
+    thead th{ text-align:left; font-size:11px; color:var(--muted); padding:12px 10px; border-bottom:2px solid rgba(255,255,255,0.05); text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
+    tbody tr{ transition:background 0.2s; }
+    tbody tr:hover{ 
+      background:linear-gradient(90deg, rgba(99, 102, 241, 0.08), rgba(236, 72, 153, 0.08));
+      transform: scale(1.01);
+    }
+    tbody td{ padding:12px 10px; border-bottom:1px dashed rgba(255,255,255,0.02); vertical-align:middle; }
+    .uid{ font-weight:700; color:#fff; font-family:monospace; }
+    .tag-badge{ 
+      display:inline-block; 
+      padding:6px 12px; 
+      border-radius:8px; 
+      font-size:11px; 
+      font-weight:700; 
+      background:linear-gradient(135deg, rgba(99, 102, 241, 0.2), rgba(236, 72, 153, 0.2)); 
+      color:#fff;
+      border: 1px solid var(--glass-border);
+    }
+    .maps-link{ color:var(--accent); text-decoration:none; font-weight:600; transition:color 0.2s; }
+    .maps-link:hover{ color:var(--accent-2); text-decoration:underline; }
+    
+    /* Lists */
+    .loc-list, .tag-list{ margin-top:10px; max-height:240px; overflow:auto; background: rgba(255,255,255,0.01); padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,0.03); }
+    .list-item{ padding:10px; border-bottom:1px dashed rgba(255,255,255,0.03); cursor:pointer; transition:all 0.2s; border-radius:6px; margin-bottom:4px; }
+    .list-item:hover{ 
+      background:linear-gradient(90deg, rgba(99, 102, 241, 0.1), rgba(236, 72, 153, 0.1)); 
+      transform:translateX(6px);
+      border-color: var(--primary);
+    }
+    .list-item:last-child{ border-bottom:none; }
+    
+    /* Debug Console */
+    .debug{ margin-top:12px; background: rgba(0,0,0,0.3); padding:12px; border-radius:8px; max-height:200px; overflow:auto; font-family:'Courier New', monospace; font-size:11px; color:#cfefff; white-space:pre-wrap; border:1px solid rgba(255,255,255,0.05); }
+    .testbox{ margin-top:12px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .test-input{ padding:8px 12px; border-radius:6px; border:1px solid rgba(255,255,255,0.08); background:rgba(0,0,0,0.2); color:inherit; font-size:13px; }
+    
+    /* Section Headers */
+    .section-header{ display:flex; justify-content:space-between; align-items:center; margin-top:20px; margin-bottom:10px; }
+    .section-title{ color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:0.5px; font-weight:600; }
+    .section-count{ 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      color:#fff; 
+      padding:4px 12px; 
+      border-radius:16px; 
+      font-size:11px; 
+      font-weight:700;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+    }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar{ width:10px; height:10px; }
+    ::-webkit-scrollbar-track{ background:rgba(0,0,0,0.3); border-radius:5px; }
+    ::-webkit-scrollbar-thumb{ 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      border-radius:5px;
+    }
+    ::-webkit-scrollbar-thumb:hover{ 
+      background:linear-gradient(135deg, var(--primary-dark), var(--secondary-dark));
+    }
+    
+    /* Pagination */
+    .pagination{ display:flex; gap:8px; justify-content:center; margin-top:16px; align-items:center; }
+    .page-btn{ padding:6px 12px; border-radius:6px; background:rgba(255,255,255,0.02); color:var(--muted); cursor:pointer; border:1px solid rgba(255,255,255,0.05); font-size:13px; transition:all 0.2s; }
+    .page-btn:hover{ 
+      background:rgba(99, 102, 241, 0.15); 
+      color:#fff;
+      border-color: var(--primary);
+    }
+    .page-btn.active{ 
+      background:linear-gradient(135deg, var(--primary), var(--secondary)); 
+      color:#fff; 
+      font-weight:700;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+    }
+    .page-info{ color:var(--muted); font-size:13px; }
+    
+    /* Responsive */
+    @media (max-width:1100px){ 
+      .wrap{ grid-template-columns: 1fr; } 
+      .search{ max-width:100%; }
+      .stats{ grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width:600px){ 
+      .stats{ grid-template-columns: 1fr; }
+      .nav-tabs{ width:100%; overflow-x:auto; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <div class="header">
+    <div class="brand">
+      <span class="brand-icon"></span>
+      NRF · GPS Tracker
+    </div>
+    <div class="nav-tabs">
+      <div class="nav-tab active" data-view="dashboard">Dashboard</div>
+      <div class="nav-tab" data-view="map">Live Map</div>
+      <div class="nav-tab" data-view="analytics">Analytics</div>
+    </div>
+  </div>
+
+  <!-- Dashboard View -->
+  <div class="wrap" id="dashboardView">
+    <div class="panel">
+      <div class="small">Live tracking — ESP32 & Mobile tag scans. Data stored locally (SQLite).</div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-value" id="uniqueCount">0</div>
+          <div class="stat-label">Unique Tags</div>
+          <span class="stat-badge badge-success">Live</span>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="totalCount">0</div>
+          <div class="stat-label">Total Events</div>
+          <span class="stat-badge badge-warning">All-time</span>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="serverStatus">—</div>
+          <div class="stat-label">Server Status</div>
+          <span id="uptime" class="stat-badge badge-success">—</span>
+        </div>
+        <div class="stat">
+          <div class="stat-value" id="locationCount">0</div>
+          <div class="stat-label">Locations</div>
+          <span class="stat-badge badge-warning">Tracked</span>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="btnCsv">📥 CSV</button>
+        <button class="btn" id="btnXlsx">📊 Excel</button>
+        <button class="btn ghost" id="btnRefresh">🔄 Refresh</button>
+        <button class="btn ghost" id="btnPing">📡 Ping</button>
+        <button class="btn danger" id="btnClearData">🗑️ Clear</button>
+      </div>
+
+      <div id="map"></div>
+      <div class="map-toggle">
+        <button class="btn ghost" id="btnShowAll">Show All</button>
+        <button class="btn ghost" id="btnShowRecent">Recent Only</button>
+      </div>
+
+      <div class="section-header">
+        <div class="section-title">Last Seen Tags</div>
+        <div class="section-count" id="lastSeenCount">0</div>
+      </div>
+      <div class="tag-list" id="lastList"></div>
+
+      <div class="section-header">
+        <div class="section-title">Recent Locations</div>
+        <div class="section-count" id="recentLocCount">0</div>
+      </div>
+      <div class="loc-list" id="locList"></div>
+
+      <div class="section-header">
+        <div class="section-title">Debug Console</div>
+      </div>
+      <div class="testbox">
+        <input class="test-input" id="testDevice" placeholder="device id" />
+        <input class="test-input" id="testLat" placeholder="latitude" />
+        <input class="test-input" id="testLon" placeholder="longitude" />
+        <button class="btn ghost" id="btnEcho">Echo</button>
+        <button class="btn ghost" id="btnTest">Test</button>
+      </div>
+      <div class="debug" id="debugConsole"></div>
+    </div>
+
+    <div>
+      <div class="topbar">
+        <div class="search">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M21 21l-4.35-4.35" stroke="#9fb7c9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="11" cy="11" r="6" stroke="#9fb7c9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></circle></svg>
+          <input id="q" placeholder="Search tag UID, device, source..." />
+        </div>
+        <div class="filter-group">
+          <select class="filter-select" id="filterDevice">
+            <option value="">All Devices</option>
+          </select>
+          <select class="filter-select" id="filterSource">
+            <option value="">All Sources</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <div class="table-container">
+          <table id="eventsTable">
+            <thead>
+              <tr>
+                <th style="width:60px">ID</th>
+                <th>Tag UID</th>
+                <th>Device</th>
+                <th>Source</th>
+                <th>Coordinates</th>
+                <th>Scan Time</th>
+                <th style="width:100px">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyEvents"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="pagination"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Elements / state
+    const socket = io();
+    let lastSeen = {};
+    let lastLocations = {};
+    let events = [];
+    let map = null;
+    let markers = [];
+    let currentPage = 1;
+    const itemsPerPage = 50;
+
+    const tbody = document.getElementById('tbodyEvents');
+    const qInput = document.getElementById('q');
+    const totalCountEl = document.getElementById('totalCount');
+    const uniqueCountEl = document.getElementById('uniqueCount');
+    const lastListEl = document.getElementById('lastList');
+    const uptimeEl = document.getElementById('uptime');
+    const locListEl = document.getElementById('locList');
+    const debugConsole = document.getElementById('debugConsole');
+    const filterDevice = document.getElementById('filterDevice');
+    const filterSource = document.getElementById('filterSource');
+
+    function logDebug(msg) {
+      const time = new Date().toLocaleTimeString();
+      debugConsole.innerText = `[${time}] ${msg}\n` + debugConsole.innerText;
+      if (debugConsole.innerText.length > 20000) debugConsole.innerText = debugConsole.innerText.slice(0, 20000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"'`=\/]/g, function (s) {
+        return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'})[s];
+      });
+    }
+
+    // Data loaders
+    async function loadEvents() {
+      try {
+        const res = await fetch('/api/events?limit=200&offset=0');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        if (json.ok) {
+          events = json.events || [];
+          renderTable();
+          updateCounts();
+        } else {
+          logDebug('/api/events returned ok:false');
+        }
+      } catch (e) {
+        console.error('loadEvents failed', e);
+        logDebug('loadEvents failed: ' + e.message);
+      }
+    }
+
+    async function loadLocations() {
+      try {
+        const res = await fetch('/api/locations?limit=50');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        if (j.ok) {
+          lastLocations = {};
+          j.locations.forEach(l => { lastLocations[l.device] = l; });
+          renderLocations();
+        } else {
+          logDebug('/api/locations returned ok:false');
+        }
+      } catch (e) {
+        console.error('loadLocations failed', e);
+        logDebug('loadLocations failed: ' + e.message);
+      }
+    }
+
+    function renderLocations() {
+      locListEl.innerHTML = '';
+      const arr = Object.values(lastLocations).sort((a,b)=> new Date(b.timestamp) - new Date(a.timestamp)).slice(0,20);
+      arr.forEach(l => {
+        const el = document.createElement('div');
+        el.className = 'list-item';
+        const latStr = l.lat !== null && l.lat !== undefined ? l.lat.toFixed(6) : '—';
+        const lonStr = l.lon !== null && l.lon !== undefined ? l.lon.toFixed(6) : '—';
+        el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${escapeHtml(l.device)}</strong><div class="small">${latStr}, ${lonStr}</div></div><div class="small">${new Date(l.timestamp).toLocaleTimeString()}</div></div>`;
+        el.addEventListener('click', ()=> {
+          if (l.lat !== null && l.lon !== null) {
+            map.setView([l.lat, l.lon], 15);
+          }
+        });
+        locListEl.appendChild(el);
+      });
+    }
+
+    // Initialize Map
+    function initMap() {
+      if (!map) {
+        map = L.map('map').setView([0, 0], 2);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '© OpenStreetMap contributors',
+          maxZoom: 18
+        }).addTo(map);
+      }
+    }
+
+    function updateMap(showAll = false) {
+      if (!map) initMap();
+      
+      // Clear existing markers
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+
+      const items = showAll ? events : events.slice(0, 20);
+      const bounds = [];
+
+      items.forEach(item => {
+        if (item.lat && item.lon) {
+          const marker = L.marker([item.lat, item.lon])
+            .bindPopup(`<b>${escapeHtml(item.tag_uid)}</b><br>${escapeHtml(item.device)}<br>${new Date(item.scan_ts || item.timestamp).toLocaleString()}`)
+            .addTo(map);
+          markers.push(marker);
+          bounds.push([item.lat, item.lon]);
+        }
+      });
+
+      if (bounds.length > 0) {
+        map.fitBounds(bounds, { padding: [50, 50] });
+      }
+    }
+
+    function updateCounts() {
+      totalCountEl.innerText = events.length;
+      uniqueCountEl.innerText = Object.keys(lastSeen).length;
+      document.getElementById('locationCount').innerText = Object.keys(lastLocations).length;
+      document.getElementById('lastSeenCount').innerText = Object.keys(lastSeen).length;
+      document.getElementById('recentLocCount').innerText = Object.keys(lastLocations).length;
+      
+      lastListEl.innerHTML = '';
+      const arr = Object.values(lastSeen).sort((a,b)=> new Date(b.scan_ts || b.timestamp) - new Date(a.scan_ts || a.timestamp)).slice(0,10);
+      arr.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'list-item';
+        el.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><div><strong>${escapeHtml(item.tag_uid)}</strong><div class="small">${escapeHtml(item.device)} · ${escapeHtml(item.source)}</div></div><div class="small">${new Date(item.scan_ts || item.timestamp).toLocaleTimeString()}</div></div>`;
+        el.addEventListener('click', () => {
+          if (item.lat && item.lon) {
+            map.setView([item.lat, item.lon], 15);
+          }
+        });
+        lastListEl.appendChild(el);
+      });
+
+      updateFilters();
+    }
+
+    function updateFilters() {
+      const devices = new Set();
+      const sources = new Set();
+      events.forEach(e => {
+        if (e.device) devices.add(e.device);
+        if (e.source) sources.add(e.source);
+      });
+
+      const currentDevice = filterDevice.value;
+      const currentSource = filterSource.value;
+
+      filterDevice.innerHTML = '<option value="">All Devices</option>';
+      devices.forEach(d => {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = d;
+        if (d === currentDevice) opt.selected = true;
+        filterDevice.appendChild(opt);
+      });
+
+      filterSource.innerHTML = '<option value="">All Sources</option>';
+      sources.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        if (s === currentSource) opt.selected = true;
+        filterSource.appendChild(opt);
+      });
+    }
+
+    function renderTable() {
+      const q = qInput.value.trim().toLowerCase();
+      const deviceFilter = filterDevice.value;
+      const sourceFilter = filterSource.value;
+      
+      tbody.innerHTML = '';
+      const filtered = events.filter(r => {
+        const matchesSearch = !q || 
+          String(r.tag_uid).toLowerCase().includes(q) ||
+          String(r.device || '').toLowerCase().includes(q) ||
+          String(r.source || '').toLowerCase().includes(q);
+        const matchesDevice = !deviceFilter || r.device === deviceFilter;
+        const matchesSource = !sourceFilter || r.source === sourceFilter;
+        return matchesSearch && matchesDevice && matchesSource;
+      });
+
+      const totalPages = Math.ceil(filtered.length / itemsPerPage);
+      const start = (currentPage - 1) * itemsPerPage;
+      const end = start + itemsPerPage;
+      const pageItems = filtered.slice(start, end);
+
+      pageItems.forEach(r => {
+        const tr = document.createElement('tr');
+        const coords = (r.lat && r.lon) ? `${r.lat.toFixed(6)}, ${r.lon.toFixed(6)}` : '—';
+        const mapsBtn = (r.lat && r.lon) ? 
+          `<a class="maps-link" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${r.lat},${r.lon}">🗺️ Map</a>` : 
+          '<span style="color:var(--muted)">—</span>';
+        
+        tr.innerHTML = `
+          <td>${r.id}</td>
+          <td><span class="tag-badge">${escapeHtml(r.tag_uid)}</span></td>
+          <td>${escapeHtml(r.device || '—')}</td>
+          <td>${escapeHtml(r.source || '—')}</td>
+          <td style="font-family:monospace;font-size:11px">${coords}</td>
+          <td>${new Date(r.scan_ts || r.timestamp).toLocaleString()}</td>
+          <td>${mapsBtn}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      renderPagination(totalPages, filtered.length);
+    }
+
+    function renderPagination(totalPages, totalItems) {
+      const paginationEl = document.getElementById('pagination');
+      paginationEl.innerHTML = '';
+
+      if (totalPages <= 1) return;
+
+      // Previous button
+      const prevBtn = document.createElement('div');
+      prevBtn.className = 'page-btn';
+      prevBtn.textContent = '← Prev';
+      prevBtn.onclick = () => {
+        if (currentPage > 1) {
+          currentPage--;
+          renderTable();
+        }
+      };
+      if (currentPage === 1) prevBtn.style.opacity = '0.3';
+      paginationEl.appendChild(prevBtn);
+
+      // Page info
+      const pageInfo = document.createElement('div');
+      pageInfo.className = 'page-info';
+      pageInfo.textContent = `Page ${currentPage} of ${totalPages} (${totalItems} items)`;
+      paginationEl.appendChild(pageInfo);
+
+      // Next button
+      const nextBtn = document.createElement('div');
+      nextBtn.className = 'page-btn';
+      nextBtn.textContent = 'Next →';
+      nextBtn.onclick = () => {
+        if (currentPage < totalPages) {
+          currentPage++;
+          renderTable();
+        }
+      };
+      if (currentPage === totalPages) nextBtn.style.opacity = '0.3';
+      paginationEl.appendChild(nextBtn);
+    }
+
+    // Socket listeners
+    socket.on('connect', () => {
+      logDebug('Socket connected');
+      document.getElementById('serverStatus').innerText = 'OK (socket)';
+    });
+
+    socket.on('disconnect', () => {
+      logDebug('Socket disconnected');
+      document.getElementById('serverStatus').innerText = 'OFFLINE (socket)';
+    });
+
+    socket.on('initial', (data) => {
+      lastSeen = data.lastSeen || {};
+      lastLocations = data.lastLocations || {};
+      updateCounts();
+      renderLocations();
+      logDebug('Received initial socket state');
+    });
+
+    socket.on('scan', (entry) => {
+      events.unshift(entry);
+      if (events.length > 2000) events.pop();
+      lastSeen[entry.tag_uid] = entry;
+      updateCounts();
+      renderTable();
+      logDebug(`Scan: ${entry.tag_uid} @ ${entry.scan_ts || entry.timestamp}`);
+    });
+
+    socket.on('location', (loc) => {
+      lastLocations[loc.device] = loc;
+      renderLocations();
+      logDebug(`Location: ${loc.device} ${loc.lat},${loc.lon}`);
+    });
+
+    // Initialization
+    initMap();
+    loadEvents();
+    loadLocations();
+    
+    setInterval(() => { 
+      loadEvents(); 
+      loadLocations(); 
+    }, 5000);
+
+    setInterval(async () => {
+      try {
+        const r = await fetch('/health');
+        const j = await r.json();
+        const uptime = Math.round(j.uptime);
+        const hours = Math.floor(uptime / 3600);
+        const mins = Math.floor((uptime % 3600) / 60);
+        uptimeEl.textContent = hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+        document.getElementById('serverStatus').textContent = 'OK';
+      } catch (e) {
+        uptimeEl.textContent = 'offline';
+        document.getElementById('serverStatus').textContent = 'ERR';
+      }
+    }, 5000);
+
+    // UI bindings
+    qInput.addEventListener('input', ()=> { currentPage = 1; renderTable(); });
+    filterDevice.addEventListener('change', ()=> { currentPage = 1; renderTable(); });
+    filterSource.addEventListener('change', ()=> { currentPage = 1; renderTable(); });
+    
+    document.getElementById('btnCsv').addEventListener('click', ()=> window.location.href = '/export.csv');
+    document.getElementById('btnXlsx').addEventListener('click', ()=> window.location.href = '/export.xlsx');
+    document.getElementById('btnRefresh').addEventListener('click', ()=> { 
+      loadEvents(); 
+      loadLocations(); 
+      logDebug('Manual refresh'); 
+    });
+    
+    document.getElementById('btnPing').addEventListener('click', async () => {
+      try {
+        const r = await fetch('/health');
+        const j = await r.json();
+        logDebug('/health -> ok, uptime: ' + Math.round(j.uptime) + 's');
+      } catch (e) {
+        logDebug('/health -> failed: ' + e.message);
+      }
+    });
+
+    document.getElementById('btnShowAll').addEventListener('click', ()=> updateMap(true));
+    document.getElementById('btnShowRecent').addEventListener('click', ()=> updateMap(false));
+
+    document.getElementById('btnClearData').addEventListener('click', async ()=> {
+      if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+        try {
+          const r = await fetch('/api/clear', { method: 'POST' });
+          if (r.ok) {
+            events = [];
+            lastSeen = {};
+            lastLocations = {};
+            renderTable();
+            updateCounts();
+            renderLocations();
+            updateMap(false);
+            logDebug('Data cleared successfully');
+          }
+        } catch (e) {
+          logDebug('Failed to clear data: ' + e.message);
+        }
+      }
+    });
+
+    // safer echo handler
+    document.getElementById('btnEcho').addEventListener('click', async () => {
+      const device = document.getElementById('testDevice').value || 'test-client';
+      const lat = document.getElementById('testLat').value || '';
+      const lon = document.getElementById('testLon').value || '';
+      const body = { device, lat, lon, sample: 'echo-test' };
+      try {
+        const r = await fetch('/api/echo', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok) {
+          const txt = await r.text();
+          logDebug(`/api/echo -> HTTP ${r.status} ${r.statusText} | response body: ${txt.substring(0,1000)}`);
+          return;
+        }
+        if (ct.includes('application/json')) {
+          const j = await r.json();
+          logDebug('/api/echo -> ' + JSON.stringify(j));
+        } else {
+          const txt = await r.text();
+          logDebug('/api/echo -> non-JSON response (first 1000 chars): ' + txt.substring(0,1000));
+        }
+      } catch (e) {
+        logDebug('/api/echo failed: ' + e.message);
+      }
+    });
+
+    // safer test handler
+    document.getElementById('btnTest').addEventListener('click', async () => {
+      const device = document.getElementById('testDevice').value || 'test-client';
+      const lat = document.getElementById('testLat').value || '';
+      const lon = document.getElementById('testLon').value || '';
+      const body = { device, lat, lon, ts: new Date().toISOString() };
+      try {
+        const r = await fetch('/api/test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+        const ct = r.headers.get('content-type') || '';
+        if (!r.ok) {
+          const txt = await r.text();
+          logDebug(`/api/test -> HTTP ${r.status} ${r.statusText} | response body: ${txt.substring(0,1000)}`);
+          return;
+        }
+        if (ct.includes('application/json')) {
+          const j = await r.json();
+          logDebug('/api/test -> ' + JSON.stringify(j));
+        } else {
+          const txt = await r.text();
+          logDebug('/api/test -> non-JSON response (first 1000 chars): ' + txt.substring(0,1000));
+        }
+      } catch (e) {
+        logDebug('/api/test failed: ' + e.message);
+      }
+    });
+    // Navigation tabs
+    document.querySelectorAll('.nav-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const view = tab.dataset.view;
+        
+        if (view === 'dashboard') {
+          document.getElementById('dashboardView').style.display = 'grid';
+        } else if (view === 'map') {
+          alert('Full-screen map view coming soon!');
+        } else if (view === 'analytics') {
+          showAnalytics();
+        }
+      });
+    });
+
+    function showAnalytics() {
+      const devices = {};
+      const sources = {};
+      const hourly = {};
+      
+      events.forEach(e => {
+        devices[e.device] = (devices[e.device] || 0) + 1;
+        sources[e.source] = (sources[e.source] || 0) + 1;
+        const hour = new Date(e.scan_ts || e.timestamp).getHours();
+        hourly[hour] = (hourly[hour] || 0) + 1;
+      });
+
+      const deviceList = Object.entries(devices).sort((a,b) => b[1] - a[1]).slice(0,10);
+      const sourceList = Object.entries(sources).sort((a,b) => b[1] - a[1]);
+      
+      let html = '<div style="padding:20px;max-width:800px;margin:0 auto;">';
+      html += '<h2 style="color:var(--accent);margin-bottom:20px;">📊 Analytics Overview</h2>';
+      
+      html += '<div style="background:rgba(255,255,255,0.02);padding:20px;border-radius:12px;margin-bottom:20px;">';
+      html += '<h3 style="color:#fff;margin-top:0;">Top Devices</h3>';
+      deviceList.forEach(([device, count]) => {
+        const pct = (count / events.length * 100).toFixed(1);
+        html += `<div style="margin:10px 0;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>${device}</span><span>${count} scans (${pct}%)</span></div><div style="background:rgba(6,182,212,0.2);height:8px;border-radius:4px;overflow:hidden;"><div style="background:linear-gradient(90deg,var(--accent),var(--accent-2));height:100%;width:${pct}%;transition:width 0.3s;"></div></div></div>`;
+      });
+      html += '</div>';
+      
+      html += '<div style="background:rgba(255,255,255,0.02);padding:20px;border-radius:12px;margin-bottom:20px;">';
+      html += '<h3 style="color:#fff;margin-top:0;">Sources</h3>';
+      sourceList.forEach(([source, count]) => {
+        const pct = (count / events.length * 100).toFixed(1);
+        html += `<div style="margin:10px 0;"><div style="display:flex;justify-content:space-between;margin-bottom:4px;"><span>${source}</span><span>${count} scans (${pct}%)</span></div><div style="background:rgba(124,58,237,0.2);height:8px;border-radius:4px;overflow:hidden;"><div style="background:linear-gradient(90deg,var(--accent-2),var(--accent));height:100%;width:${pct}%;transition:width 0.3s;"></div></div></div>`;
+      });
+      html += '</div>';
+      
+      html += '<button class="btn" onclick="document.getElementById(\'dashboardView\').style.display=\'grid\';document.querySelectorAll(\'.nav-tab\')[0].click();">← Back to Dashboard</button>';
+      html += '</div>';
+      
+      document.getElementById('dashboardView').style.display = 'none';
+      const analyticsDiv = document.createElement('div');
+      analyticsDiv.id = 'analyticsView';
+      analyticsDiv.innerHTML = html;
+      document.body.appendChild(analyticsDiv);
+      
+      setTimeout(() => {
+        const existing = document.getElementById('analyticsView');
+        if (existing && existing !== analyticsDiv) {
+          existing.remove();
+        }
+      }, 100);
+    }
+
+  </script>
+</body>
+</html>

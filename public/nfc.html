@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+<title>NFC Tag Scanner</title>
+<style>
+  /* Vibrant Neon on Dark Theme 🌟 */
+  :root{ 
+    /* Gradient Colors - Electric Cyber */
+    --primary: #00f5ff;
+    --primary-dark: #00d4e6;
+    --secondary: #ff2e97;
+    --secondary-dark: #e6007a;
+    --accent: #9d4edd;
+    --accent-light: #c77dff;
+    
+    /* Status Colors */
+    --success: #00ff41;
+    --success-light: #00ff41;
+    --warning: #ffd60a;
+    --danger: #ff006e;
+    
+    /* Neutral Colors */
+    --bg-dark: #0f172a;
+    --bg-darker: #020617;
+    --card-bg: rgba(30, 41, 59, 0.6);
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    
+    /* Glass Effect */
+    --glass: rgba(255, 255, 255, 0.05);
+    --glass-border: rgba(255, 255, 255, 0.1);
+  }
+  
+  * { 
+    box-sizing: border-box; 
+    margin: 0;
+    padding: 0;
+  }
+  
+  body{ 
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #0a0a0f;
+    background-image: 
+      radial-gradient(at 20% 30%, rgba(0, 245, 255, 0.15) 0px, transparent 50%),
+      radial-gradient(at 80% 70%, rgba(255, 46, 151, 0.15) 0px, transparent 50%),
+      radial-gradient(at 50% 50%, rgba(157, 78, 221, 0.1) 0px, transparent 50%);
+    background-attachment: fixed;
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+  }
+  
+  /* Animated Background Circles - Bright Neon */
+  body::before,
+  body::after {
+    content: '';
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.5;
+    animation: float 20s infinite ease-in-out;
+    z-index: 0;
+  }
+  
+  body::before {
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, #00f5ff, #9d4edd);
+    top: -150px;
+    left: -150px;
+    animation-delay: 0s;
+    box-shadow: 0 0 150px #00f5ff;
+  }
+  
+  body::after {
+    width: 450px;
+    height: 450px;
+    background: radial-gradient(circle, #ff2e97, #00f5ff);
+    bottom: -150px;
+    right: -150px;
+    animation-delay: 10s;
+    box-shadow: 0 0 150px #ff2e97;
+  }
+  
+  @keyframes float {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(30px, -30px) scale(1.1); }
+    66% { transform: translate(-20px, 20px) scale(0.9); }
+  }
+  
+  .card{ 
+    width: 100%;
+    max-width: 480px;
+    background: rgba(15, 15, 25, 0.85);
+    border-radius: 24px;
+    padding: 28px;
+    box-shadow: 
+      0 20px 60px rgba(0, 0, 0, 0.6),
+      0 0 30px rgba(0, 245, 255, 0.2),
+      0 0 0 2px rgba(0, 245, 255, 0.3),
+      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    position: relative;
+    z-index: 1;
+    animation: slideUp 0.6s ease-out;
+    border: 2px solid rgba(0, 245, 255, 0.3);
+  }
+  
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  
+  .header{ 
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  
+  .icon{ 
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+    animation: iconPulse 3s infinite;
+  }
+  
+  @keyframes iconPulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4); }
+    50% { transform: scale(1.05); box-shadow: 0 12px 32px rgba(236, 72, 153, 0.5); }
+  }
+  
+  h1{ 
+    color: var(--text-primary);
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+  
+  .subtitle {
+    color: var(--text-secondary);
+    font-size: 13px;
+    margin-top: 2px;
+  }
+  
+  p.lead{ 
+    color: var(--text-secondary);
+    margin: 0 0 24px 0;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+  
+  .input-group {
+    margin-bottom: 20px;
+  }
+  
+  label{ 
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  
+  input#serverInput{ 
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 2px solid var(--glass-border);
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--text-primary);
+    font-size: 14px;
+    transition: all 0.3s;
+    font-family: 'Courier New', monospace;
+  }
+  
+  input#serverInput:focus{ 
+    outline: none;
+    border-color: var(--primary);
+    background: rgba(15, 23, 42, 0.7);
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1);
+  }
+  
+  .controls{ 
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  
+  button{ 
+    flex: 1;
+    padding: 16px 20px;
+    border-radius: 14px;
+    border: none;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 15px;
+    transition: all 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  button::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.2);
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+  }
+  
+  button:active::before {
+    width: 300px;
+    height: 300px;
+  }
+  
+  #startBtn {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+  }
+  
+  #startBtn:hover:not(:disabled){ 
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(99, 102, 241, 0.5);
+  }
+  
+  #startBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+  
+  #stopBtn {
+    background: linear-gradient(135deg, var(--danger), #dc2626);
+    color: white;
+    box-shadow: 0 8px 24px rgba(239, 68, 68, 0.4);
+  }
+  
+  #stopBtn:hover:not(:disabled){ 
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(239, 68, 68, 0.5);
+  }
+  
+  #stopBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+  
+  .settings-group{ 
+    background: var(--glass);
+    padding: 18px;
+    border-radius: 16px;
+    margin-bottom: 20px;
+    border: 1px solid var(--glass-border);
+  }
+  
+  .checkbox-label{ 
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 10px;
+    border: 1px solid transparent;
+  }
+  
+  .checkbox-label:hover{ 
+    background: rgba(255, 255, 255, 0.06);
+    border-color: var(--primary);
+  }
+  
+  .checkbox-label:last-of-type {
+    margin-bottom: 0;
+  }
+  
+  input[type="checkbox"]{ 
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: var(--primary);
+  }
+  
+  .checkbox-label span {
+    color: var(--text-primary);
+    font-size: 14px;
+  }
+  
+  .interval-input{ 
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-top: 16px;
+    padding: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 10px;
+  }
+  
+  .interval-input input{ 
+    width: 80px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 2px solid var(--glass-border);
+    background: rgba(15, 23, 42, 0.5);
+    color: var(--text-primary);
+    font-size: 15px;
+    font-weight: 600;
+    text-align: center;
+  }
+  
+  .interval-input input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+  
+  .status-box{ 
+    margin-bottom: 20px;
+    padding: 18px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.1), rgba(236, 72, 153, 0.1));
+    border: 2px solid var(--glass-border);
+  }
+  
+  .status-label{ 
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    font-weight: 700;
+  }
+  
+  #status{ 
+    color: var(--text-primary);
+    font-size: 15px;
+    line-height: 1.6;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+  }
+  
+  .status-indicator{ 
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 10px;
+    position: relative;
+  }
+  
+  .status-indicator::after {
+    content: '';
+    position: absolute;
+    top: -4px;
+    left: -4px;
+    right: -4px;
+    bottom: -4px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+    opacity: 0;
+  }
+  
+  .status-active{ 
+    background: var(--success);
+    color: var(--success);
+    animation: statusPulse 2s infinite;
+  }
+  
+  .status-inactive{ 
+    background: var(--text-muted);
+    color: var(--text-muted);
+  }
+  
+  @keyframes statusPulse {
+    0%, 100% { 
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    }
+    50% { 
+      box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+    }
+  }
+  
+  #history{ 
+    max-height: 320px;
+    overflow-y: auto;
+    background: var(--glass);
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px solid var(--glass-border);
+  }
+  
+  .history-header{ 
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+  
+  .history-count{ 
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  
+  .item{ 
+    padding: 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    transition: all 0.2s;
+    margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.02);
+    border-left: 3px solid transparent;
+  }
+  
+  .item:hover{ 
+    background: rgba(255, 255, 255, 0.05);
+    transform: translateX(4px);
+  }
+  
+  .item:last-child{ 
+    margin-bottom: 0;
+  }
+  
+  .item-success{ 
+    border-left-color: var(--success);
+  }
+  
+  .item-error{ 
+    border-left-color: var(--danger);
+  }
+  
+  .small{ 
+    color: var(--text-secondary);
+    font-size: 13px;
+  }
+  
+  /* Scrollbar Styling */
+  ::-webkit-scrollbar{ 
+    width: 8px;
+  }
+  
+  ::-webkit-scrollbar-track{ 
+    background: rgba(0, 0, 0, 0.2);
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb{ 
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    border-radius: 4px;
+  }
+  
+  ::-webkit-scrollbar-thumb:hover{ 
+    background: linear-gradient(135deg, var(--primary-dark), var(--secondary-dark));
+  }
+  
+  /* Mobile Optimizations */
+  @media (max-width: 480px) {
+    .card {
+      padding: 20px;
+      border-radius: 20px;
+    }
+    
+    h1 {
+      font-size: 22px;
+    }
+    
+    .icon {
+      width: 48px;
+      height: 48px;
+      font-size: 24px;
+    }
+    
+    button {
+      padding: 14px 16px;
+      font-size: 14px;
+    }
+  }
+  
+  /* Landscape Mode */
+  @media (max-height: 600px) and (orientation: landscape) {
+    body {
+      padding: 10px;
+    }
+    
+    .card {
+      max-width: 90%;
+      padding: 16px;
+    }
+    
+    #history {
+      max-height: 200px;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="icon">📱</div>
+      <div>
+        <h1>NFC Scanner</h1>
+        <div class="subtitle">Tap & Track</div>
+      </div>
+    </div>
+    
+    <p class="lead">Tap your NFC tag to instantly capture and send the tag UID, timestamp, and location to your server.</p>
+
+    <div class="input-group">
+      <label>Server URL</label>
+      <input id="serverInput" type="url" placeholder="http://your-server:3000/api/scan" />
+    </div>
+
+    <div class="controls">
+      <button id="startBtn">🚀 Start Scan</button>
+      <button id="stopBtn" disabled>⏹️ Stop</button>
+    </div>
+
+    <div class="settings-group">
+      <div class="checkbox-label">
+        <input id="streamLoc" type="checkbox" checked />
+        <span>📍 Stream live location</span>
+      </div>
+
+      <div class="checkbox-label">
+        <input id="sendAtInterval" type="checkbox" />
+        <span>⏱️ Send location on interval</span>
+      </div>
+
+      <div class="interval-input">
+        <span class="small">Update every</span>
+        <input id="locInterval" type="number" min="2" max="60" value="5" />
+        <span class="small">seconds</span>
+      </div>
+    </div>
+
+    <div class="status-box">
+      <div class="status-label">Status</div>
+      <div id="status">
+        <span class="status-indicator status-inactive"></span>
+        <span>Ready to scan...</span>
+      </div>
+    </div>
+
+    <div id="history">
+      <div class="history-header">
+        <span>Activity Log</span>
+        <span class="history-count" id="historyCount">0</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const statusEl = document.getElementById('status');
+  const startBtn = document.getElementById('startBtn');
+  const stopBtn = document.getElementById('stopBtn');
+  const serverInput = document.getElementById('serverInput');
+  const streamLocCb = document.getElementById('streamLoc');
+  const sendAtIntervalCb = document.getElementById('sendAtInterval');
+  const locIntervalInput = document.getElementById('locInterval');
+  const historyEl = document.getElementById('history');
+
+  // Auto-detect server URL
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    serverInput.value = `${location.origin}/api/scan`;
+  } else {
+    serverInput.value = 'http://192.168.1.100:3000/api/scan';
+  }
+
+  let ndef = null;
+  let watchId = null;
+  let intervalId = null;
+  let historyCount = 0;
+  let isScanning = false;
+
+  function setStatus(txt, isActive = false){ 
+    const indicator = isActive ? 
+      '<span class="status-indicator status-active"></span>' : 
+      '<span class="status-indicator status-inactive"></span>';
+    statusEl.innerHTML = indicator + '<span>' + txt + '</span>'; 
+  }
+  
+  function appendHistory(text, isSuccess = true){
+    const div = document.createElement('div');
+    div.className = isSuccess ? 'item item-success' : 'item item-error';
+    div.innerText = text;
+    
+    const header = historyEl.querySelector('.history-header');
+    if (header && header.nextSibling) {
+      historyEl.insertBefore(div, header.nextSibling);
+    } else {
+      historyEl.appendChild(div);
+    }
+    
+    historyCount++;
+    document.getElementById('historyCount').textContent = historyCount;
+    
+    const items = historyEl.querySelectorAll('.item');
+    if (items.length > 50) {
+      items[items.length - 1].remove();
+    }
+  }
+
+  async function postJson(url, payload, timeoutMs = 10000){
+    try {
+      const controller = new AbortController();
+      const id = setTimeout(()=>controller.abort(), timeoutMs);
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(payload),
+        mode: 'cors',
+        signal: controller.signal
+      });
+      clearTimeout(id);
+      if (!res.ok) {
+        const txt = await res.text().catch(()=>res.statusText);
+        throw new Error(`HTTP ${res.status}: ${txt}`);
+      }
+      return await res.json().catch(()=>({ok:true}));
+    } catch (e) {
+      throw e;
+    }
+  }
+
+  async function sendScan(tagUid, lat, lon){
+    const url = serverInput.value.trim();
+    if (!url) { 
+      setStatus('⚠️ No server configured', false); 
+      return; 
+    }
+    const payload = {
+      tag_uid: tagUid,
+      device: 'mobile-web',
+      source: 'web-nfc',
+      lat: typeof lat === 'number' ? lat : null,
+      lon: typeof lon === 'number' ? lon : null,
+      scan_ts: new Date().toISOString()
+    };
+    try {
+      const api = url.replace(/\/+$/, '');
+      const res = await postJson(api, payload);
+      const coords = (lat && lon) ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : 'no GPS';
+      appendHistory(`✅ ${tagUid} • ${coords}`, true);
+      return res;
+    } catch(e){
+      console.error(e);
+      appendHistory(`❌ ${tagUid} • ${e.message}`, false);
+      setStatus('❌ Send failed: ' + e.message, false);
+    }
+  }
+
+  async function sendLocation(lat, lon){
+    const base = serverInput.value.trim().replace(/\/api\/scan\/?$/,'');
+    const url = (base ? base : serverInput.value.trim()).replace(/\/+$/,'') + '/api/location';
+    const payload = {
+      device: 'mobile-web',
+      lat: lat,
+      lon: lon,
+      ts: new Date().toISOString()
+    };
+    try {
+      const res = await postJson(url, payload);
+      appendHistory(`📍 ${lat.toFixed(5)}, ${lon.toFixed(5)}`, true);
+      return res;
+    } catch(e){
+      console.error(e);
+      appendHistory(`❌ Location error: ${e.message}`, false);
+    }
+  }
+
+  startBtn.addEventListener('click', async () => {
+    if (!('NDEFReader' in window)) {
+      alert('⚠️ NFC not supported!\n\nPlease use Chrome on Android with NFC enabled.');
+      return;
+    }
+
+    try {
+      ndef = new NDEFReader();
+      await ndef.scan();
+      isScanning = true;
+      setStatus('Scanning... Tap a tag', true);
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      appendHistory('✅ Scanning started', true);
+
+      ndef.onreadingerror = (ev) => {
+        console.warn('NFC error', ev);
+        setStatus('⚠️ Read error', false);
+        appendHistory('❌ NFC read error', false);
+      };
+
+      ndef.onreading = async (event) => {
+        const tagUid = event.serialNumber || 'unknown';
+        setStatus(`📍 Reading ${tagUid}...`, true);
+
+        let lat = null, lon = null;
+        if ('geolocation' in navigator) {
+          try {
+            const pos = await new Promise((resolve, reject) => {
+              navigator.geolocation.getCurrentPosition(resolve, reject, { 
+                enableHighAccuracy: true, 
+                timeout: 8000,
+                maximumAge: 5000
+              });
+            });
+            lat = pos.coords.latitude;
+            lon = pos.coords.longitude;
+          } catch(err) {
+            console.warn('GPS failed', err);
+          }
+        }
+
+        await sendScan(tagUid, lat, lon);
+        setStatus('✅ Sent! Ready for next...', true);
+      };
+
+      if (streamLocCb.checked && 'geolocation' in navigator) {
+        try {
+          if (watchId === null) {
+            watchId = navigator.geolocation.watchPosition(async (pos) => {
+              await sendLocation(pos.coords.latitude, pos.coords.longitude);
+            }, (err)=>{
+              console.warn('Watch error', err);
+            }, { enableHighAccuracy:true, maximumAge:2000, timeout:10000 });
+            appendHistory('📡 Location streaming ON', true);
+          }
+        } catch(e){
+          console.warn('Watch failed', e);
+        }
+      }
+
+      if (sendAtIntervalCb.checked && 'geolocation' in navigator) {
+        const sec = Math.max(2, Number(locIntervalInput.value || 5));
+        if (intervalId === null) {
+          intervalId = setInterval(async ()=>{
+            try {
+              navigator.geolocation.getCurrentPosition(async (pos) => {
+                await sendLocation(pos.coords.latitude, pos.coords.longitude);
+              }, (err)=> {
+                console.warn('Interval GPS error', err);
+              }, { enableHighAccuracy:true, timeout:8000 });
+            } catch(e){ console.warn(e); }
+          }, sec * 1000);
+          appendHistory(`⏱️ Interval updates: ${sec}s`, true);
+        }
+      }
+
+    } catch (err) {
+      console.error('Scan start error', err);
+      setStatus('❌ Start failed: ' + (err.message || err), false);
+      appendHistory('❌ Failed to start: ' + err.message, false);
+    }
+  });
+
+  stopBtn.addEventListener('click', () => {
+    try {
+      if (ndef && typeof ndef.stop === 'function') ndef.stop();
+    } catch(e){ }
+    ndef = null;
+    isScanning = false;
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+    setStatus('⏹️ Stopped', false);
+    appendHistory('⏹️ Scanning stopped', true);
+
+    if (watchId !== null) {
+      try { navigator.geolocation.clearWatch(watchId); } catch(e){}
+      appendHistory('📡 Location streaming OFF', true);
+      watchId = null;
+    }
+    
+    if (intervalId !== null) {
+      clearInterval(intervalId);
+      appendHistory('⏱️ Interval updates OFF', true);
+      intervalId = null;
+    }
+  });
+
+  serverInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      serverInput.blur();
+      appendHistory('⚙️ Server URL updated', true);
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
